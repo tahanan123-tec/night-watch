@@ -1,7 +1,9 @@
 """Night Watch HTTP service: GET /health, POST /decide."""
+import asyncio
 import json
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -24,8 +26,33 @@ _load_dotenv()
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 log = logging.getLogger("nightwatch")
 
-app = FastAPI(title="Night Watch")
 SESSIONS: dict[str, Session] = {}
+
+
+async def _keep_awake():
+    """Free hosts (Render) sleep after idle time, which would wipe night state and
+    turn the next SESSION_START into a timeout. Ping our own public URL."""
+    import httpx
+    url = os.getenv("KEEPALIVE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+    if not url:
+        return
+    async with httpx.AsyncClient(timeout=10) as c:
+        while True:
+            await asyncio.sleep(240)
+            try:
+                await c.get(url.rstrip("/") + "/health")
+            except Exception:  # noqa: BLE001
+                pass
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    task = asyncio.create_task(_keep_awake())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="Night Watch", lifespan=lifespan)
 
 
 def _err(status, code):
