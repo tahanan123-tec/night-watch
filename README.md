@@ -52,6 +52,8 @@ Use one worker: night state lives in process memory.
 .venv/bin/python tests/replay.py problem_set/Night_Watch_Night_0.json --url http://localhost:8000
 .venv/bin/python tests/test_mechanics.py    # 29 checks: ordering, gaps, duplicates, ledger, validation
 .venv/bin/python tests/test_heuristic.py    # 21 rule wordings compiled exactly
+.venv/bin/python tests/test_concurrency.py --url http://localhost:8000
+# 5 nights at once, each a 30-request shuffled rush on account A-1: 150/150 exact, no overdraft, no leak
 ```
 
 ## Deploy
